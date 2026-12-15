@@ -237,7 +237,7 @@ locals {
     region                   = var.REGION
     fgt1_port_4_mgmt_gateway = var.FGT1_PORT4_MGMT_GATEWAY
     ha_password              = random_string.ha_password.result
-    par_id                   = ibm_is_public_address_range.public_address_range_instance.id
+    par_id                   = local.par_id
     port1_active_gateway     = local.port1_active_gateway
   })
 
@@ -258,7 +258,7 @@ locals {
     region                   = var.REGION
     fgt2_port_4_mgmt_gateway = var.FGT2_PORT4_MGMT_GATEWAY
     ha_password              = random_string.ha_password.result
-    par_id                   = ibm_is_public_address_range.public_address_range_instance.id
+    par_id                   = local.par_id
     port1_passive_gateway    = local.port1_passive_gateway
   })
 }

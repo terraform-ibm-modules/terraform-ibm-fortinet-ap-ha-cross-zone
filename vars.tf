@@ -153,9 +153,13 @@ variable "RESOURCE_GRP" {
 
 variable "PAR_ADDRESS_COUNT" {
   type        = string
-  default     = ""
-  description = "The number of IPv4 addresses in this public address range"
+  default     = "4"
+  description = "The number of IPv4 addresses in the public address range (PAR). Must be a power of 2, up to 256. To NOT create a PAR, specify 0."
 
+  validation {
+    condition     = contains(["0", "1", "2", "4", "8", "16", "32", "64", "128", "256"], var.PAR_ADDRESS_COUNT)
+    error_message = "PAR_ADDRESS_COUNT must be 0 (no PAR) or a power of 2 up to 256: 1, 2, 4, 8, 16, 32, 64, 128, or 256."
+  }
 }
 
 data "ibm_resource_group" "rg" {

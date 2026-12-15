@@ -71,7 +71,7 @@ IBM recommends that you:
 ## Key Features
 
 - **Cross-Zone High Availability**: Automatic failover between availability zones for maximum resilience
-- **Public Address Range (PAR)**: Floating IP addresses for seamless failover
+- **Public Address Range (PAR)**: Optional public address range that can be moved between zones during failover (set `PAR_ADDRESS_COUNT = "0"` to skip it)
 - **Automatic Profile Selection**: VSI profile is automatically selected based on the catalog offering plan CRN
 - **Region-Specific Support**: Handles region-specific profile availability (e.g., Chennai region where cx2 profiles are unavailable)
 - **Dual Security Groups**: Two distinct security groups are automatically created — `sg-public` (port1 + port4) and `sg-private` (port2 + port3) — each with highly restrictive rules:
@@ -82,6 +82,7 @@ IBM recommends that you:
 - **Metadata Service Enabled**: Required for VNF licensing
 - **Catalog Offering Support**: Uses IBM Cloud Catalog offerings instead of custom images
 - **IBM SDN Connector**: Automatic route updates during failover
+- **IP Spoofing and PSF**: IP spoofing is allowed and protocol state filtering (PSF) is disabled on the data interfaces (`port1`, `port2`) of both FortiGates. See [IP Spoofing and Protocol State Filtering (PSF)](#ip-spoofing-and-protocol-state-filtering-psf)
 
 ## Deployment overview
 
@@ -89,7 +90,7 @@ Terraform deploys the following components:
 
 -   Two FortiGate licensed instances (via IBM Cloud Catalog) with four NICs each, deployed across two availability zones
 -   Four floating Public IP addresses: two attached to Port1 (primary management) and two attached to Port4 (HA management) of each FortiGate
--   One Public Address Range (PAR) for floating IP addresses used in failover
+-   One Public Address Range (PAR) used in failover (optional, created by default; see [Public Address Range (PAR) Configuration](#public-address-range-par-configuration))
 -   One log disk per FortiGate
 -   A security group with appropriate inbound and outbound rules
 -   A basic bootstrap configuration with HA support
@@ -187,10 +188,31 @@ FGT2_PORT4_MGMT_GATEWAY = "10.240.13.1"   # gateway for port4 management route
 
 > **Port1 default route gateway (auto-derived)**: The default route for port1 on each FortiGate is computed automatically using `cidrhost(<subnet_cidr>, 1)`. IBM VPC always reserves the first host address of a subnet (e.g. `10.240.0.1`) as the gateway — no additional variable is needed for this.
 
-### Public Address Range Configuration
+### Public Address Range (PAR) Configuration
+
+A Public Address Range (PAR) is optional. When created, it is bound to the VPC and zone of FortiGate 1 (`ZONE_1`), and an internet-ingress routing table sends traffic for the PAR CIDR to FortiGate 1 port1. The SDN connector on both FortiGates is given the `par-id`, so it can move the PAR to Zone 2 on failover.
+
 ```hcl
-PAR_ADDRESS_COUNT = "8"  # Number of IP addresses in the PAR
+PAR_ADDRESS_COUNT = "4"  # Number of IPv4 addresses in the PAR. Default: 4
 ```
+
+| Value | Result |
+|-------|--------|
+| `"4"` (default) | A PAR with 4 addresses is created. |
+| `"1"`, `"2"`, `"8"`, `"16"` | A PAR of that size is created. The value **must be a power of 2**. |
+| `"32"`, `"64"`, `"128"`, `"256"` | A PAR of that size is created. Requires a PAR quota increase from IBM Support (see below). The maximum is 256. |
+| `"0"` | **No PAR is created.** The PAR, its routing table and its route are skipped, `par-id` is not set on the SDN connector, and the `Par_*` outputs are `null`. |
+
+Any other value is rejected by Terraform validation. In the catalog, leave the field at its default to create a PAR, or enter `0` to **NOT** create one.
+
+**Why use a PAR.** In testing, established sessions through a PAR address (outbound NAT and inbound) survived a forced failover, while sessions through a floating IP (FIP) stalled after the FIP moved. Use a PAR for north-south traffic that must survive failover. For this reason the data interfaces (`port1` and `port2`) on both FortiGates are deployed with IP spoofing allowed and protocol state filtering (PSF) disabled. PSF has no bearing on floating IPs, so with a FIP established sessions can still stall after failover.
+
+**Before you set a PAR size**
+- By default IBM Cloud allows a PAR of 1 to 16 addresses (prefix sizes `/32` to `/28`). **To use more than 16 addresses, open an IBM Cloud Support case to increase the PAR quota for your account before you deploy**, then set `PAR_ADDRESS_COUNT` to a power of 2 up to 256. See [Quotas and service limits](https://cloud.ibm.com/docs/vpc?topic=vpc-quotas) in the IBM Cloud docs.
+- The default PAR quota is 5 per account per region. Each deployment with a PAR uses one.
+- A VPC can have only one routing table with internet ingress enabled, and that table must not be attached to a subnet. If your VPC already has one, deploy with `PAR_ADDRESS_COUNT = "0"`.
+- Terraform creates only the PAR and its route. FortiGate configuration that uses the PAR addresses (VIPs and policies for inbound traffic, an IP pool for outbound NAT, and security group rules for the return traffic) is **not** part of the bootstrap configuration.
+- Changing `PAR_ADDRESS_COUNT` on an existing deployment changes the instance `user_data` (the `par-id` line), which can cause Terraform to replace the instances. Review `terraform plan` first.
 
 ### Resource Configuration
 ```hcl
@@ -219,6 +241,24 @@ The VSI profile is automatically selected based on the `CATALOG_OFFERING_PLAN_CR
 
 Region-specific overrides are automatically applied where certain profiles are unavailable (e.g., Chennai region).
 
+## IP Spoofing and Protocol State Filtering (PSF)
+
+Terraform sets two options on the virtual network interfaces (VNIs) of both FortiGates. They are fixed in `vpc.tf` and are not inputs.
+
+| Interface | IP spoofing (`allow_ip_spoofing`) | PSF (`protocol_state_filtering_mode`) |
+|-----------|-----------------------------------|---------------------------------------|
+| `port1` (public) | Allowed | Disabled |
+| `port2` (private) | Allowed | Disabled |
+| `port3` (HA heartbeat), `port4` (HA management) | Not allowed (default) | `auto` (default) |
+
+**IP spoofing.** A firewall forwards packets whose source or destination is not its own IP address. By default the VPC drops those packets at the VNI. Allowing IP spoofing on `port2` is required for the firewall to forward transit traffic. In testing, with it off the transit path failed. On `port1` it is needed when outbound NAT uses a source address that is not the interface's own, which is the case for a [PAR](#public-address-range-par-configuration). Do not enable it on workload instances. The security groups on the firewall interfaces still filter traffic.
+
+**PSF.** PSF drops packets that are not valid for the current state of a connection. After an HA failover the other FortiGate has to carry an established session, and the VPC may see replies on an interface that has not seen the start of the connection. With a PAR, an established internet session stalled after failover with PSF enabled and survived with PSF disabled. The tests changed `port1` and `port2` together, so whether `port2` alone is enough was not tested. Both FortiGates use the same settings, so a failover does not move traffic onto an interface with different settings.
+
+**PSF applies to the PAR, not to floating IPs.** With a floating IP (FIP) as the public address, established sessions stalled after failover even with PSF disabled. If you rely on a FIP, new sessions work after failover but established sessions can be lost. Use a PAR for traffic that must survive failover.
+
+Both settings can also be viewed and changed on an existing VNI in the IBM Cloud console or API. See [Protocol state filtering mode](https://cloud.ibm.com/docs/vpc?topic=vpc-vni-about#protocol-state-filtering) and [IP spoofing checks](https://cloud.ibm.com/docs/vpc?topic=vpc-ip-spoofing-about) in the IBM Cloud docs.
+
 ## Outputs
 
 The deployment provides the following outputs:
@@ -227,9 +267,9 @@ The deployment provides the following outputs:
 - `FGT1_Port4_Public_IP`: Floating IP attached to FortiGate 1 port4 (HA management)
 - `FGT2_Port1_Public_IP`: Floating IP attached to FortiGate 2 port1 (public/external)
 - `FGT2_Port4_Public_IP`: Floating IP attached to FortiGate 2 port4 (HA management)
-- `Par_ID`: Public Address Range ID
-- `Par_Name`: Public Address Range name
-- `Par_CIDR`: Public Address Range CIDR block
+- `Par_ID`: Public Address Range ID (`null` when `PAR_ADDRESS_COUNT = "0"`)
+- `Par_Name`: Public Address Range name (`null` when `PAR_ADDRESS_COUNT = "0"`)
+- `Par_CIDR`: Public Address Range CIDR block (`null` when `PAR_ADDRESS_COUNT = "0"`)
 - `Public_Security_Group_ID`: ID of the public security group (port1 + port4)
 - `Public_Security_Group_Name`: Name of the public security group
 - `Private_Security_Group_ID`: ID of the private security group (port2 + port3)

@@ -229,9 +229,9 @@
                         {
                             "key": "PAR_ADDRESS_COUNT",
                             "type": "string",
-                            "default_value": "",
-                            "description": "The number of IPv4 addresses in this public address range",
-                            "required": true,
+                            "default_value": "4",
+                            "description": "The number of IPv4 addresses in the public address range (PAR). Must be a power of 2, up to 256. To NOT create a PAR, specify 0.",
+                            "required": false,
                             "virtual": false
                         },
                         {
@@ -410,6 +410,18 @@
                         {
                             "key": "FGT2_Port1_Public_IP",
                             "description": "Passive FortiGate Port1 Public IP"
+                        },
+                        {
+                            "key": "Par_ID",
+                            "description": "ID of the public address range (PAR)"
+                        },
+                        {
+                            "key": "Par_Name",
+                            "description": "Name of the public address range (PAR)"
+                        },
+                        {
+                            "key": "Par_CIDR",
+                            "description": "CIDR block of the public address range (PAR)"
                         }
                     ],
                     "scripts": [],
