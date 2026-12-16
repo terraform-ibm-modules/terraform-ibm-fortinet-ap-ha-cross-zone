@@ -111,11 +111,6 @@ variable "FGT1_STATIC_IP_PORT4" {
   default     = ""
   description = "HA management port."
 }
-variable "FGT1_PORT4_MGMT_GATEWAY" {
-  type        = string
-  default     = ""
-  description = "Gateway for Port 4 (HA management port) on the primary (ACTIVE) FortiGate."
-}
 // FortiGate 2 (PASSIVE) PORTS
 variable "FGT2_STATIC_IP_PORT1" {
   type        = string
@@ -139,11 +134,6 @@ variable "FGT2_STATIC_IP_PORT4" {
   default     = ""
   description = "HA management port."
 }
-variable "FGT2_PORT4_MGMT_GATEWAY" {
-  type        = string
-  default     = ""
-  description = "Gateway for Port 4 (HA management port) on the secondary (PASSIVE) FortiGate."
-}
 
 variable "RESOURCE_GRP" {
   type        = string
@@ -153,9 +143,13 @@ variable "RESOURCE_GRP" {
 
 variable "PAR_ADDRESS_COUNT" {
   type        = string
-  default     = ""
-  description = "The number of IPv4 addresses in this public address range"
+  default     = "4"
+  description = "The number of IPv4 addresses in the public address range (PAR). Must be a power of 2, up to 256. To NOT create a PAR, specify 0."
 
+  validation {
+    condition     = contains(["0", "1", "2", "4", "8", "16", "32", "64", "128", "256"], var.PAR_ADDRESS_COUNT)
+    error_message = "PAR_ADDRESS_COUNT must be 0 (no PAR) or a power of 2 up to 256: 1, 2, 4, 8, 16, 32, 64, 128, or 256."
+  }
 }
 
 data "ibm_resource_group" "rg" {
@@ -179,7 +173,7 @@ resource "random_string" "random_suffix" {
 
 variable "IBMCLOUD_API_KEY" {
   default     = ""
-  description = "Your IBM USER API key. Refer to the README for links to documentation for IBM API keys. This value is required for the SDN Connector for HA SYNC."
+  description = "IBM Cloud API key used by Terraform to provision cross-zone VPC resources and injected into FortiOS for SDN Connector failover operations. Requires VPC Infrastructure Services Editor role, Resource Group Viewer role on the target resource group, and Catalog software deployment permissions. FortiOS uses this key at runtime to update VPC routing table routes (PAR next-hop) and rebind floating IPs across zones during failover."
 }
 
 // Default Instance type

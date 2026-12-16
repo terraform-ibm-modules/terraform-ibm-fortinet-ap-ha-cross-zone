@@ -65,4 +65,8 @@ locals {
   port1_active_gateway  = cidrhost(data.ibm_is_subnet.subnet1-z1.ipv4_cidr_block, 1)
   port1_passive_gateway = cidrhost(data.ibm_is_subnet.subnet1-z2.ipv4_cidr_block, 1)
 
+  # HA management gateway for port4 on each FortiGate — same .1 convention.
+  port4_active_mgmt_gateway  = cidrhost(data.ibm_is_subnet.subnet4-z1.ipv4_cidr_block, 1)
+  port4_passive_mgmt_gateway = cidrhost(data.ibm_is_subnet.subnet4-z2.ipv4_cidr_block, 1)
+
 }

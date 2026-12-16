@@ -17,41 +17,47 @@ resource "random_string" "ha_password" {
 resource "ibm_is_volume" "logDisk1" {
   count = startswith(local.selected_profile, "cx3d") ? 0 : 1
   // Name must be lower case
-  name    = "${var.CLUSTER_NAME}-logdisk1-${random_string.random_suffix.result}"
-  profile = "10iops-tier"
-  zone    = var.ZONE_1
+  name           = "${var.CLUSTER_NAME}-logdisk1-${random_string.random_suffix.result}"
+  profile        = "10iops-tier"
+  zone           = var.ZONE_1
+  resource_group = data.ibm_resource_group.rg.id
 }
 
 resource "ibm_is_volume" "logDisk2" {
   count = startswith(local.selected_profile, "cx3d") ? 0 : 1
   // Name must be lower case
-  name    = "${var.CLUSTER_NAME}-logdisk2-${random_string.random_suffix.result}"
-  profile = "10iops-tier"
-  zone    = var.ZONE_2
+  name           = "${var.CLUSTER_NAME}-logdisk2-${random_string.random_suffix.result}"
+  profile        = "10iops-tier"
+  zone           = var.ZONE_2
+  resource_group = data.ibm_resource_group.rg.id
 }
 
 // Floating IP for Active FGT1 Port1
 resource "ibm_is_floating_ip" "publicip" {
-  name = "${var.CLUSTER_NAME}-fgt1-port1-${random_string.random_suffix.result}"
-  zone = var.ZONE_1
+  name           = "${var.CLUSTER_NAME}-fgt1-port1-${random_string.random_suffix.result}"
+  zone           = var.ZONE_1
+  resource_group = data.ibm_resource_group.rg.id
 }
 
 // Floating IP for Active FGT1 Port4 (HA Management)
 resource "ibm_is_floating_ip" "publicip2" {
-  name = "${var.CLUSTER_NAME}-fgt1-port4-${random_string.random_suffix.result}"
-  zone = var.ZONE_1
+  name           = "${var.CLUSTER_NAME}-fgt1-port4-${random_string.random_suffix.result}"
+  zone           = var.ZONE_1
+  resource_group = data.ibm_resource_group.rg.id
 }
 
 // Floating IP for Passive FGT2 Port1
 resource "ibm_is_floating_ip" "publicip3" {
-  name = "${var.CLUSTER_NAME}-fgt2-port1-${random_string.random_suffix.result}"
-  zone = var.ZONE_2
+  name           = "${var.CLUSTER_NAME}-fgt2-port1-${random_string.random_suffix.result}"
+  zone           = var.ZONE_2
+  resource_group = data.ibm_resource_group.rg.id
 }
 
 // Floating IP for Passive FGT2 Port4 (HA Management)
 resource "ibm_is_floating_ip" "publicip4" {
-  name = "${var.CLUSTER_NAME}-fgt2-port4-${random_string.random_suffix.result}"
-  zone = var.ZONE_2
+  name           = "${var.CLUSTER_NAME}-fgt2-port4-${random_string.random_suffix.result}"
+  zone           = var.ZONE_2
+  resource_group = data.ibm_resource_group.rg.id
 }
 
 // Attach Floating IP to Active FGT1 Port1
@@ -235,9 +241,9 @@ locals {
     netmask                  = var.NETMASK
     ibm_api_key              = var.IBMCLOUD_API_KEY
     region                   = var.REGION
-    fgt1_port_4_mgmt_gateway = var.FGT1_PORT4_MGMT_GATEWAY
+    fgt1_port_4_mgmt_gateway = local.port4_active_mgmt_gateway
     ha_password              = random_string.ha_password.result
-    par_id                   = ibm_is_public_address_range.public_address_range_instance.id
+    par_id                   = local.par_id
     port1_active_gateway     = local.port1_active_gateway
   })
 
@@ -256,9 +262,9 @@ locals {
     netmask                  = var.NETMASK
     ibm_api_key              = var.IBMCLOUD_API_KEY
     region                   = var.REGION
-    fgt2_port_4_mgmt_gateway = var.FGT2_PORT4_MGMT_GATEWAY
+    fgt2_port_4_mgmt_gateway = local.port4_passive_mgmt_gateway
     ha_password              = random_string.ha_password.result
-    par_id                   = ibm_is_public_address_range.public_address_range_instance.id
+    par_id                   = local.par_id
     port1_passive_gateway    = local.port1_passive_gateway
   })
 }

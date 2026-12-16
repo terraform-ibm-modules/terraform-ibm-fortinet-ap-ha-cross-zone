@@ -64,11 +64,11 @@ output "FGT2_Default_Admin_Password" {
 }
 
 output "Par_ID" {
-  value = ibm_is_public_address_range.public_address_range_instance.id
+  value = one(ibm_is_public_address_range.public_address_range_instance[*].id)
 }
 output "Par_Name" {
-  value = ibm_is_public_address_range.public_address_range_instance.name
+  value = one(ibm_is_public_address_range.public_address_range_instance[*].name)
 }
 output "Par_CIDR" {
-  value = ibm_is_public_address_range.public_address_range_instance.cidr
+  value = one(ibm_is_public_address_range.public_address_range_instance[*].cidr)
 }

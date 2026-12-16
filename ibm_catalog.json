@@ -131,14 +131,6 @@
                             "virtual": false
                         },
                         {
-                            "key": "FGT1_PORT4_MGMT_GATEWAY",
-                            "type": "string",
-                            "default_value": "",
-                            "description": "Gateway for Port 4 (HA management port) on the primary (ACTIVE) FortiGate.",
-                            "required": true,
-                            "virtual": false
-                        },
-                        {
                             "key": "FGT1_STATIC_IP_PORT1",
                             "type": "string",
                             "default_value": "",
@@ -167,14 +159,6 @@
                             "type": "string",
                             "default_value": "",
                             "description": "HA management port.",
-                            "required": true,
-                            "virtual": false
-                        },
-                        {
-                            "key": "FGT2_PORT4_MGMT_GATEWAY",
-                            "type": "string",
-                            "default_value": "",
-                            "description": "Gateway for Port 4 (HA management port) on the secondary (PASSIVE) FortiGate.",
                             "required": true,
                             "virtual": false
                         },
@@ -214,7 +198,7 @@
                             "key": "IBMCLOUD_API_KEY",
                             "type": "string",
                             "default_value": "",
-                            "description": "Your IBM USER API key. Refer to the README for links to documentation for IBM API keys. This value is required for the SDN Connector for HA SYNC.",
+                            "description": "IBM Cloud API key used by Terraform to provision cross-zone VPC resources and injected into FortiOS for SDN Connector failover operations. Requires VPC Infrastructure Services Editor role, Resource Group Viewer role on the target resource group, and Catalog software deployment permissions. FortiOS uses this key at runtime to update VPC routing table routes (PAR next-hop) and rebind floating IPs across zones during failover.",
                             "required": true,
                             "virtual": false
                         },
@@ -229,9 +213,9 @@
                         {
                             "key": "PAR_ADDRESS_COUNT",
                             "type": "string",
-                            "default_value": "",
-                            "description": "The number of IPv4 addresses in this public address range",
-                            "required": true,
+                            "default_value": "4",
+                            "description": "The number of IPv4 addresses in the public address range (PAR). Must be a power of 2, up to 256. To NOT create a PAR, specify 0.",
+                            "required": false,
                             "virtual": false
                         },
                         {
@@ -410,6 +394,18 @@
                         {
                             "key": "FGT2_Port1_Public_IP",
                             "description": "Passive FortiGate Port1 Public IP"
+                        },
+                        {
+                            "key": "Par_ID",
+                            "description": "ID of the public address range (PAR)"
+                        },
+                        {
+                            "key": "Par_Name",
+                            "description": "Name of the public address range (PAR)"
+                        },
+                        {
+                            "key": "Par_CIDR",
+                            "description": "CIDR block of the public address range (PAR)"
                         }
                     ],
                     "scripts": [],
