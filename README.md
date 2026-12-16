@@ -8,6 +8,22 @@ A Terraform based script that deploys an Active-Passive (A-P) HA cluster across 
 - Users may submit support tickets to IBM Cloud for issues relating to this offering.
 - The Virtual FortiGate is customer managed. Details on roles and responsibilities can be found [here](https://cloud.ibm.com/docs/licensed-firewall?topic=licensed-firewall-fortinet-racii-v3)
 
+## Required IAM Permissions for API Key (`IBMCLOUD_API_KEY`)
+
+The `IBMCLOUD_API_KEY` is used for both deployment provisioning and runtime cross-zone HA failover:
+1. **Deployment (Terraform):** Provisions cross-zone VSIs, secondary log volumes, VNIs, Public Address Ranges (PAR), VPC routing tables, security groups, and floating IPs.
+2. **Runtime (FortiOS SDN Connector):** Injected via cloud-init bootstrap into FortiOS (`config system sdn-connector`) so the FortiGate can make runtime IBM Cloud API calls to rebind Public Address Range (PAR) next-hop routes and manage floating IPs across zones during failover.
+
+Ensure the user or Service ID generating the API key has the following IAM access policies:
+
+| Service / Scope | Platform Access Roles | Service Access Roles | Purpose / Description |
+|---|---|---|---|
+| **VPC Infrastructure Services (`is`)**<br>Scoped to Target Resource Group | **Viewer**, **Operator** | **Editor** (or **Administrator**) | Required by Terraform to provision VPC resources and PAR routing tables, and by FortiOS at runtime to update VPC routing table routes and rebind floating IPs during cross-zone failovers. |
+| **Resource Group**<br>Scoped to Target Resource Group | **Viewer** | — | Required for Terraform data source lookup (`data.ibm_resource_group.rg`) to resolve the target resource group by name. |
+| **Global Catalog / Software**<br>Account-level | **Viewer** | **Viewer**, **Editor** | Authorizes deploying the licensed FortiGate catalog software offering (`catalog_offering`) onto the VSIs. |
+
+> **Best Practice:** Use a dedicated **IBM Cloud Service ID** with the above policies scoped to your target resource group instead of a personal user API key.
+
 ## Post-Deployment Considerations
 
 ### Firmware and Vulnerability Patching
