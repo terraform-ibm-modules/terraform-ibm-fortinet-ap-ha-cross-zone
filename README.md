@@ -190,7 +190,6 @@ FGT1_STATIC_IP_PORT1    = "10.240.0.4"    # port1 — public/external
 FGT1_STATIC_IP_PORT2    = "10.240.1.4"    # port2 — private/internal
 FGT1_STATIC_IP_PORT3    = "10.240.2.4"    # port3 — HA heartbeat
 FGT1_STATIC_IP_PORT4    = "10.240.3.4"    # port4 — HA management
-FGT1_PORT4_MGMT_GATEWAY = "10.240.3.1"    # gateway for port4 management route
 ```
 
 **FortiGate 2 (Zone 2 — Passive):**
@@ -199,10 +198,9 @@ FGT2_STATIC_IP_PORT1    = "10.240.10.4"   # port1 — public/external
 FGT2_STATIC_IP_PORT2    = "10.240.11.4"   # port2 — private/internal
 FGT2_STATIC_IP_PORT3    = "10.240.12.4"   # port3 — HA heartbeat
 FGT2_STATIC_IP_PORT4    = "10.240.13.4"   # port4 — HA management
-FGT2_PORT4_MGMT_GATEWAY = "10.240.13.1"   # gateway for port4 management route
 ```
 
-> **Port1 default route gateway (auto-derived)**: The default route for port1 on each FortiGate is computed automatically using `cidrhost(<subnet_cidr>, 1)`. IBM VPC always reserves the first host address of a subnet (e.g. `10.240.0.1`) as the gateway — no additional variable is needed for this.
+> **Port1 and port4 gateways (auto-derived)**: The default route for port1 and the HA management gateway for port4 on each FortiGate are computed automatically using `cidrhost(<subnet_cidr>, 1)`. IBM VPC always reserves the first host address of a subnet (e.g. `10.240.0.1`) as the gateway — no additional variables are needed for these.
 
 ### Public Address Range (PAR) Configuration
 
